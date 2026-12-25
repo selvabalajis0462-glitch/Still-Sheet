@@ -1,0 +1,6 @@
+{
+  "name": "Quiet PDF Viewer",
+  "description": "A fast, private, distraction-free PDF reader that opens documents locally on your device.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

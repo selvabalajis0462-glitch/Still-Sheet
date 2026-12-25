@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.StillSheet" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">#F2F0EB</item>
+        <item name="android:statusBarColor">#F2F0EB</item>
+        <item name="android:navigationBarColor">#F2F0EB</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

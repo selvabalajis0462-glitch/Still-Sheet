@@ -1,0 +1,184 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Check, Columns2, FileText, ScrollText } from 'lucide-react';
+import type { PageLayoutMode } from '../types/viewer';
+
+interface ViewModeMenuProps {
+  layoutMode: PageLayoutMode;
+  numPages: number;
+  onSelectLayoutMode: (mode: PageLayoutMode) => void;
+  placement?: 'bottom' | 'top';
+  triggerClassName?: string;
+}
+
+const VIEW_OPTIONS: ReadonlyArray<{
+  id: PageLayoutMode;
+  label: string;
+  hint: string;
+  Icon: typeof ScrollText;
+}> = [
+  {
+    id: 'continuous',
+    label: 'Continuous',
+    hint: 'Vertical page scroll',
+    Icon: ScrollText,
+  },
+  {
+    id: 'single',
+    label: 'Single Page',
+    hint: 'One page at a time',
+    Icon: FileText,
+  },
+  {
+    id: 'spread',
+    label: 'Double Page',
+    hint: 'Side-by-side spread',
+    Icon: Columns2,
+  },
+];
+
+export function ViewModeMenu({
+  layoutMode,
+  numPages,
+  onSelectLayoutMode,
+  placement = 'bottom',
+  triggerClassName = '',
+}: ViewModeMenuProps) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuPos, setMenuPos] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+
+    const updatePosition = () => {
+      const btn = triggerRef.current;
+      if (!btn) return;
+      const rect = btn.getBoundingClientRect();
+      const menuWidth = 196;
+      const left = Math.max(8, Math.min(window.innerWidth - menuWidth - 8, rect.right - menuWidth));
+      if (placement === 'top') {
+        setMenuPos({ bottom: Math.max(8, window.innerHeight - rect.top + 8), left });
+      } else {
+        setMenuPos({ top: Math.min(window.innerHeight - 172, rect.bottom + 8), left });
+      }
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, placement]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
+        setOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
+
+  const current = VIEW_OPTIONS.find((opt) => opt.id === layoutMode) ?? VIEW_OPTIONS[0];
+  const TriggerIcon = current.Icon;
+
+  return (
+    <div ref={containerRef} className="relative inline-flex shrink-0">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label={`Page view: ${current.label}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={`Page view: ${current.label}`}
+        className={triggerClassName}
+      >
+        <TriggerIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+      </button>
+
+      {open && menuPos
+        ? createPortal(
+            <div
+              ref={menuRef}
+              role="menu"
+              aria-label="Page view options"
+              style={{
+                left: `${menuPos.left}px`,
+                ...(menuPos.top !== undefined ? { top: `${menuPos.top}px` } : {}),
+                ...(menuPos.bottom !== undefined ? { bottom: `${menuPos.bottom}px` } : {}),
+              }}
+              className="popover-panel-in fixed z-[70] w-[208px] rounded-2xl border border-[#1a1a18]/[0.1] bg-[#fbfaf7]/96 p-1.5 shadow-[0_18px_48px_rgba(26,26,24,0.16),0_4px_14px_rgba(26,26,24,0.08)] backdrop-blur-xl dark:border-[#f2f0eb]/[0.12] dark:bg-[#1c1c19]/96 dark:shadow-[0_22px_54px_rgba(0,0,0,0.62),0_4px_16px_rgba(0,0,0,0.35)]"
+            >
+              {VIEW_OPTIONS.map((option) => {
+                const isSpreadDisabled = option.id === 'spread' && numPages <= 1;
+                const active = layoutMode === option.id && !isSpreadDisabled;
+                const OptionIcon = option.Icon;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    disabled={isSpreadDisabled}
+                    onClick={() => {
+                      if (isSpreadDisabled) return;
+                      onSelectLayoutMode(option.id);
+                      setOpen(false);
+                    }}
+                    className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[#1a1a18] transition-all duration-150 hover:bg-[#1a1a18]/[0.06] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1a18]/25 dark:text-[#f2f0eb] dark:hover:bg-[#f2f0eb]/[0.08] dark:focus-visible:ring-[#f2f0eb]/25 ${
+                      active ? 'bg-[#1a1a18]/[0.06] dark:bg-[#f2f0eb]/[0.09]' : 'bg-transparent'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <OptionIcon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-[12.5px] font-medium">
+                          {option.label}
+                        </span>
+                        <span className="block text-[10.5px] text-[#5c5c56] dark:text-[#a3a199]">
+                          {isSpreadDisabled ? 'Needs 2+ pages' : option.hint}
+                        </span>
+                      </span>
+                    </span>
+                    {active ? <Check className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body
+          )
+        : null}
+    </div>
+  );
+}
